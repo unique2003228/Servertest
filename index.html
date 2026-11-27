@@ -1,0 +1,263 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>حسابي - تسجيل الدخول</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0b1020;
+  color: #fff;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  background: #151d32;
+  border: 1px solid #273552;
+  padding: 30px;
+  border-radius: 22px;
+  box-shadow: 0 20px 60px #0005;
+}
+
+.logo {
+  width: 65px;
+  height: 65px;
+  display: grid;
+  place-items: center;
+  background: #356dff;
+  border-radius: 18px;
+  margin: 0 auto 18px;
+  font-size: 26px;
+  font-weight: bold;
+}
+
+h1 { text-align: center; margin: 0; }
+.subtitle {
+  text-align: center;
+  color: #9caac5;
+  margin: 10px 0 26px;
+}
+
+label {
+  display: block;
+  margin: 16px 0 8px;
+  font-size: 14px;
+  color: #c8d4e7;
+}
+
+input {
+  width: 100%;
+  background: #0c1427;
+  border: 1px solid #30405e;
+  padding: 14px;
+  color: white;
+  border-radius: 12px;
+  outline: none;
+  font-size: 16px;
+}
+
+input:focus { border-color: #5286ff; }
+
+button {
+  width: 100%;
+  border: 0;
+  border-radius: 12px;
+  padding: 14px;
+  margin-top: 14px;
+  background: #356dff;
+  color: white;
+  font-weight: bold;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+button:disabled { opacity: .6; }
+
+.secondary {
+  background: #263450;
+}
+
+.message {
+  text-align: center;
+  margin-top: 18px;
+  font-size: 14px;
+  min-height: 24px;
+  color: #a8c5ff;
+}
+
+.switch {
+  text-align: center;
+  color: #aab7cc;
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.switch a {
+  color: #79a2ff;
+  cursor: pointer;
+}
+
+#account {
+  text-align: center;
+  display: none;
+}
+
+.logout { background: #b63d50; }
+</style>
+</head>
+
+<body>
+
+<div class="card">
+
+  <div class="logo">A</div>
+
+  <h1 id="title">تسجيل الدخول</h1>
+  <p class="subtitle">حسابك محفوظ على الخادم</p>
+
+  <div id="auth">
+
+    <label>البريد الإلكتروني</label>
+    <input id="email" type="email"
+      placeholder="name@example.com"
+      autocomplete="email">
+
+    <label>كلمة المرور</label>
+    <input id="password" type="password"
+      placeholder="كلمة المرور"
+      autocomplete="current-password">
+
+    <button id="submit" onclick="sendAuth()">
+      تسجيل الدخول
+    </button>
+
+    <div class="switch">
+      <span id="switchText">ما عندك حساب؟</span>
+      <a onclick="toggleMode()" id="switchLink">إنشاء حساب</a>
+    </div>
+
+  </div>
+
+  <div id="account">
+    <h2>تم تسجيل دخولك</h2>
+    <p id="userEmail"></p>
+    <p>حسابك متصل بالخادم.</p>
+    <button class="logout" onclick="logout()">تسجيل خروج</button>
+  </div>
+
+  <div id="message" class="message"></div>
+
+</div>
+
+<script>
+let registerMode = false;
+
+function toggleMode() {
+  registerMode = !registerMode;
+
+  document.getElementById("title").textContent =
+    registerMode ? "إنشاء حساب" : "تسجيل الدخول";
+
+  document.getElementById("submit").textContent =
+    registerMode ? "إنشاء الحساب" : "تسجيل الدخول";
+
+  document.getElementById("switchText").textContent =
+    registerMode ? "عندك حساب؟" : "ما عندك حساب؟";
+
+  document.getElementById("switchLink").textContent =
+    registerMode ? "تسجيل الدخول" : "إنشاء حساب";
+
+  document.getElementById("password").autocomplete =
+    registerMode ? "new-password" : "current-password";
+
+  showMessage("");
+}
+
+function showMessage(text) {
+  document.getElementById("message").textContent = text;
+}
+
+async function sendAuth() {
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const button = document.getElementById("submit");
+
+  if (!email || !password) {
+    showMessage("أدخل البريد وكلمة المرور");
+    return;
+  }
+
+  button.disabled = true;
+  showMessage("جارٍ الاتصال بالخادم...");
+
+  try {
+    const endpoint = registerMode
+      ? "/api/register"
+      : "/api/login";
+
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ email, password })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      showMessage(data.message || "حدث خطأ");
+      return;
+    }
+
+    showMessage(data.message);
+    await checkLogin();
+
+  } catch (error) {
+    showMessage("تعذر الاتصال بالخادم");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function checkLogin() {
+  try {
+    const response = await fetch("/api/me");
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+
+    document.getElementById("auth").style.display = "none";
+    document.getElementById("account").style.display = "block";
+    document.getElementById("userEmail").textContent = data.email;
+    document.getElementById("title").textContent = "حسابي";
+  } catch {}
+}
+
+async function logout() {
+  await fetch("/api/logout", { method: "POST" });
+
+  document.getElementById("auth").style.display = "block";
+  document.getElementById("account").style.display = "none";
+  document.getElementById("title").textContent = "تسجيل الدخول";
+
+  showMessage("تم تسجيل الخروج");
+}
+
+checkLogin();
+</script>
+
+</body>
+</html>
